@@ -4,5 +4,8 @@ output/*
 
 !media/peterStressed.gif
 !media/peterSad.gif
-!output/peterResult.gif
+!media/peterCool.gif
+!media/peterCry.gif
+!output/peter2Result.gif
+!output/peter4Result.gif
 .DS_Store

@@ -2,7 +2,7 @@ from matplotlib import image
 from PIL import Image
 from geometry import rotate_image, flip_horizontal, flip_vertical
 from operations import formatImageToRGBA, horizontal_lines_non_transparent, lines_horizontal, lines_vertical, dots, gif_to_frames, toBinaryImage, overlay_image, replaceBlackWithTransparency, replaceWhiteWithTransparency, vertical_lines_non_transparent
-from colors import white,red,blue,green,orange
+from colors import white,red,blue,green,orange,dark_red,dark_blue,dark_green, dark_orange
 
 def f1(image_path, angle):
     image = Image.open(image_path)
@@ -52,7 +52,7 @@ def f2(image_path, gif_path,output_path, threshold):
 
 # Allows two gifs to be overlaid at once and displayed at the same time. One gif will be
 # displayed in red and the other in black they will be side to side in alternating verticle lines
-def verticalSplicer(gif_1_path, gif_2_path, output_path, threshold):
+def dualVerticalSplicer(gif_1_path, gif_2_path, output_path, threshold):
     target_size = (500, 500)
     gif_1_frames = gif_to_frames(gif_1_path, target_size)
     gif_2_frames = gif_to_frames(gif_2_path, target_size)
@@ -85,5 +85,67 @@ def verticalSplicer(gif_1_path, gif_2_path, output_path, threshold):
         overlayed_image = overlay_image(overlayed_image_white, overlayed_image_black, position=(0, 0))
 
         newFrames.append(overlayed_image)
+    print(f"Processed {len(newFrames)} frames and saved to {output_path}")
+    newFrames[0].save(output_path, save_all=True, append_images=newFrames[1:], optimize=False, duration=100, loop=0)
+
+def fourWaySplicer(gif_1_path, gif_2_path, gif_3_path, gif_4_path, output_path, threshold):
+    target_size = (500, 500)
+    gif_1_frames = gif_to_frames(gif_1_path, target_size)
+    gif_2_frames = gif_to_frames(gif_2_path, target_size)
+    gif_3_frames = gif_to_frames(gif_3_path, target_size)
+    gif_4_frames = gif_to_frames(gif_4_path, target_size)
+    newFrames = []
+
+    for i in range(len(gif_1_frames)):
+        frame1 = gif_1_frames[i]
+        frame2 = gif_2_frames[i % len(gif_2_frames)]
+        frame3 = gif_3_frames[i % len(gif_3_frames)]
+        frame4 = gif_4_frames[i % len(gif_4_frames)]
+
+        binary_image1 = toBinaryImage(frame1, threshold)
+        binary_image2 = toBinaryImage(frame2, threshold)
+        binary_image3 = toBinaryImage(frame3, threshold)
+        binary_image4 = toBinaryImage(frame4, threshold)
+
+        RGBA_image_1 = formatImageToRGBA(binary_image1)
+        RGBA_image_2 = formatImageToRGBA(binary_image2)
+        RGBA_image_3 = formatImageToRGBA(binary_image3)
+        RGBA_image_4 = formatImageToRGBA(binary_image4)
+
+        image_1_black = replaceWhiteWithTransparency(RGBA_image_1)
+        image_2_black = replaceWhiteWithTransparency(RGBA_image_2)
+        image_3_black = replaceWhiteWithTransparency(RGBA_image_3)
+        image_4_black = replaceWhiteWithTransparency(RGBA_image_4)
+
+        image_1_white = replaceBlackWithTransparency(RGBA_image_1)
+        image_2_white = replaceBlackWithTransparency(RGBA_image_2)
+        image_3_white = replaceBlackWithTransparency(RGBA_image_3)
+        image_4_white = replaceBlackWithTransparency(RGBA_image_4)
+
+        # b1 and b2 w3 and w4 will be vertial lines 
+        # w1 and w2 and b3 and b4 will be horizontal lines
+        b1 = vertical_lines_non_transparent(image_1_black, red,2, line_thickness=1)
+        w1 = horizontal_lines_non_transparent(image_1_white, dark_red,2, line_thickness=1)
+
+
+        b2 = vertical_lines_non_transparent(image_2_black, blue,2, line_thickness=1)
+        w2 = horizontal_lines_non_transparent(image_2_white, dark_blue,2, line_thickness=1)
+
+        b3 = horizontal_lines_non_transparent(image_3_black, green,2, line_thickness=1)
+        w3 = vertical_lines_non_transparent(image_3_white, dark_green,2, line_thickness=1)
+
+        b4 = horizontal_lines_non_transparent(image_4_black, orange,2, line_thickness=1)
+        w4 = vertical_lines_non_transparent(image_4_white, dark_orange,2, line_thickness=1)
+
+        overlayed_image_1 = overlay_image(b1, w1, position=(0, 0))
+        overlayed_image_2 = overlay_image(b2, w2, position=(0, 0))
+        overlayed_image_3 = overlay_image(b3, w3, position=(0, 0))
+        overlayed_image_4 = overlay_image(b4, w4, position=(0, 0))
+        overlayed_image_12 = overlay_image(overlayed_image_1, overlayed_image_2, position=(1, 1))
+        overlayed_image_34 = overlay_image(overlayed_image_3, overlayed_image_4, position=(0, 0))       
+        overlayed_image = overlay_image(overlayed_image_12, overlayed_image_34, position=(0, 0))
+
+        newFrames.append(overlayed_image)
+
     print(f"Processed {len(newFrames)} frames and saved to {output_path}")
     newFrames[0].save(output_path, save_all=True, append_images=newFrames[1:], optimize=False, duration=100, loop=0)
