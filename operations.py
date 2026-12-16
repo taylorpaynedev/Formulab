@@ -86,10 +86,10 @@ def toBinaryImageArray(images, threshold=128):
     return binary_images
 
 # Add a position parameter to specify where to overlay the second image on the first
-def vertical_lines_non_transparent(image, color, line_thickness=1, position=(0, 0)):
+def vertical_lines_non_transparent(image, color,line_spacing=2, line_thickness=1, position=(0, 0)):
     width, height = image.size
     new_image = Image.new("RGBA", (width, height), (0, 0, 0, 0))  # Create a new transparent image
-    for x in range(position[0], width, line_thickness * 2):
+    for x in range(position[0], width, line_spacing):
         for y in range(position[1], height):
             for t in range(line_thickness):
                 if x + t < width:
@@ -98,11 +98,11 @@ def vertical_lines_non_transparent(image, color, line_thickness=1, position=(0, 
                         new_image.putpixel((x + t, y), color)
     return new_image
 
-def horizontal_lines_non_transparent(image, color, line_thickness=1):
+def horizontal_lines_non_transparent(image, color, line_spacing=2, line_thickness=1, position=(0, 0)):
     width, height = image.size
     new_image = Image.new("RGBA", (width, height), (0, 0, 0, 0))  # Create a new transparent image
-    for y in range(0, height, line_thickness * 2):
-        for x in range(width):
+    for y in range(position[1], height, line_spacing):
+        for x in range(position[0], width):
             for t in range(line_thickness):
                 if y + t < height:
                     pixel = image.getpixel((x, y + t))
