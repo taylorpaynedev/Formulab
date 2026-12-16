@@ -1,6 +1,8 @@
 import numpy as np
 from PIL import Image
 
+from geometry import resize_image
+
 def lines_horizontal(image,color, line_thickness=1):
     width, height = image.size
     for y in range(0, height, line_thickness * 2):
@@ -27,12 +29,14 @@ def dots (image, color, dot_spacing=10):
     return image
 
 
-def gif_to_frames(gif_path):
+def gif_to_frames(gif_path, target_size=None):
     gif = Image.open(gif_path)
     frames = []
     try:
         while True:
             frames.append(gif.copy())
+            if target_size:
+                frames[-1] = resize_image(frames[-1], target_size)
             gif.seek(len(frames))  # Move to the next frame
     except EOFError:
         pass  # End of sequence
@@ -56,6 +60,11 @@ def replaceWhiteWithTransparency(image):
     image.putdata(newData)
     return image
 
+def formatImageToRGBA(image):
+    if image.mode != 'RGBA':
+        image = image.convert('RGBA')
+    return image
+
 def replaceBlackWithTransparency(image):
     image = image.convert("RGBA")
     datas = image.getdata()
@@ -76,11 +85,12 @@ def toBinaryImageArray(images, threshold=128):
         binary_images.append(binary_image)
     return binary_images
 
-def vertical_lines_non_transparent(image, color, line_thickness=1):
+# Add a position parameter to specify where to overlay the second image on the first
+def vertical_lines_non_transparent(image, color, line_thickness=1, position=(0, 0)):
     width, height = image.size
     new_image = Image.new("RGBA", (width, height), (0, 0, 0, 0))  # Create a new transparent image
-    for x in range(0, width, line_thickness * 2):
-        for y in range(height):
+    for x in range(position[0], width, line_thickness * 2):
+        for y in range(position[1], height):
             for t in range(line_thickness):
                 if x + t < width:
                     pixel = image.getpixel((x + t, y))

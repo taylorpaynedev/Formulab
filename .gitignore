@@ -1,5 +1,8 @@
 __pycache__/
 media/*
-output/
+output/*
 
-!media/face.gif
+!media/peterStressed.gif
+!media/peterSad.gif
+!output/peterResult.gif
+.DS_Store

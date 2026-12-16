@@ -14,7 +14,7 @@ def get_image_dimensions(image):
     return image.size 
 
 def resize_image(image, new_size):
-    return image.resize(new_size, Image.ANTIALIAS)
+    return image.resize(new_size)
 
 def getMiddlePoint(image):
     width, height = image.size
