@@ -1,0 +1,19 @@
+from PIL import Image
+
+from formulas import dual_vertical_frame, f2_frame
+
+
+def test_f2_frame_returns_rgba_image_same_size_as_input():
+    frame1 = Image.new("RGB", (20, 20), (255, 255, 255))
+    frame2 = Image.new("RGB", (20, 20), (0, 0, 0))
+    out = f2_frame(frame1, frame2, threshold=128)
+    assert out.mode == "RGBA"
+    assert out.size == (20, 20)
+
+
+def test_dual_vertical_frame_returns_rgba_image_same_size_as_input():
+    frame1 = Image.new("RGB", (20, 20), (255, 255, 255))
+    frame2 = Image.new("RGB", (20, 20), (0, 0, 0))
+    out = dual_vertical_frame(frame1, frame2, threshold=128)
+    assert out.mode == "RGBA"
+    assert out.size == (20, 20)
