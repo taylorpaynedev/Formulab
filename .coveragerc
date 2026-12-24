@@ -1,0 +1,6 @@
+[run]
+source = .
+omit =
+    tests/*
+    simple_gui.py
+    .venv/*

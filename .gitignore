@@ -9,3 +9,4 @@ output/*
 !output/peter2Result.gif
 !output/peter4Result.gif
 .DS_Store
+.coverage
