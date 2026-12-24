@@ -1,0 +1,48 @@
+"""Which formulas exist, how many inputs each takes, and how frames are combined.
+
+Kept free of tkinter so it can be unit tested. The GUI calls into this module.
+"""
+
+from formulas import dual_vertical_frame, f2_frame, four_way_frame
+
+THRESHOLD = 100                 # same threshold main.py uses
+SOURCE_KEYS = (1, 2, 3, 4)      # the input slots the window offers
+
+# name -> (how many source images it takes, function taking one frame per source)
+FORMULAS = {
+    "Dual vertical splicer": (2, lambda f: dual_vertical_frame(f[0], f[1], THRESHOLD)),
+    "GIF overlay (f2)": (2, lambda f: f2_frame(f[1], f[0], THRESHOLD)),  # f2 takes the GIF frame first
+    "Four-way splicer": (4, lambda f: four_way_frame(*f, THRESHOLD)),
+}
+
+
+def input_count(formula_name):
+    return FORMULAS[formula_name][0]
+
+
+def chosen_sources(sources, formula_name):
+    """The source lists the formula needs, in slot order, or None if any are missing.
+
+    `sources` maps slot number to a list of frames (or None when empty).
+    """
+    needed = [sources.get(n) for n in SOURCE_KEYS[:input_count(formula_name)]]
+    return None if any(s is None for s in needed) else needed
+
+
+def frames_at(sources, i):
+    """One frame from each source for step i. Shorter sources loop."""
+    return [s[i % len(s)] for s in sources]
+
+
+def combine(formula_name, frames):
+    return FORMULAS[formula_name][1](frames)
+
+
+def is_still(sources):
+    """True when every source is a single image, so the result never changes."""
+    return all(len(s) == 1 for s in sources)
+
+
+def result_frames(sources, formula_name):
+    """The full result loop. Its length is the length of the first source."""
+    return [combine(formula_name, frames_at(sources, i)) for i in range(len(sources[0]))]
