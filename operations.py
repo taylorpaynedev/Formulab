@@ -1,7 +1,6 @@
 import numpy as np
 from PIL import Image
 
-from geometry import resize_image
 
 def lines_horizontal(image,color, line_thickness=1):
     width, height = image.size
@@ -28,19 +27,6 @@ def dots (image, color, dot_spacing=10):
             image.putpixel((x, y), color)
     return image
 
-
-def gif_to_frames(gif_path, target_size=None):
-    gif = Image.open(gif_path)
-    frames = []
-    try:
-        while True:
-            frames.append(gif.copy())
-            if target_size:
-                frames[-1] = resize_image(frames[-1], target_size)
-            gif.seek(len(frames))  # Move to the next frame
-    except EOFError:
-        pass  # End of sequence
-    return frames
 
 def toBinaryImage(image, threshold=128):
     grayscale_image = image.convert('L')  # Convert to grayscale

@@ -11,15 +11,18 @@ import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-from PIL import Image, ImageTk
+from PIL import Image, ImageDraw, ImageTk
 
-from operations import gif_to_frames
+from loaders import gif_to_frames
+from colors import PALETTES
 from formula_catalog import FORMULAS, SOURCE_KEYS, chosen_sources, combine, frames_at, input_count, is_still, result_frames
 
 FRAME_SIZE = (500, 500)  # same size the file-based formulas use
 SHOW_SIZE = (240, 240)   # on-screen size of each display
 DELAY_MS = 100           # same frame duration the formulas save with
 POLL_MS = 15             # how often the window checks for new frames
+MIN_SPACING = 2         # the dual splicer interleaves two sets of lines, so it needs at least 2
+MAX_SPACING = 50
 
 FILE_TYPES = [("Images", "*.gif *.png *.jpg *.jpeg *.bmp"), ("All files", "*.*")]
 SAVE_TYPES = [("GIF", "*.gif")]
@@ -33,6 +36,13 @@ def render(frame):
     return background.resize(SHOW_SIZE)
 
 
+def placeholder(text):
+    """A gray box with a short hint, shown in the result slot until there is a result."""
+    image = Image.new("RGB", SHOW_SIZE, "gray")
+    ImageDraw.Draw(image).multiline_text((12, 12), text, fill="white", spacing=6)
+    return image
+
+
 class App:
     def __init__(self, root):
         self.root = root
@@ -43,7 +53,27 @@ class App:
         self.updates = queue.Queue()       # (generation, {screen: pic}) or (generation, exception)
         self.saves = queue.Queue()         # ("saved", path) or ("error", exception) from write_gif
         self.formula = tk.StringVar(value=next(iter(FORMULAS)))
+        self.palette = tk.StringVar(value=next(iter(PALETTES)))
         self.blank = Image.new("RGB", SHOW_SIZE, "gray")
+
+        # Settings that affect the whole result sit in a toolbar across the top.
+        toolbar = tk.Frame(root)
+        toolbar.pack(padx=10, pady=(10, 0), anchor="w")
+        tk.Label(toolbar, text="Formula").pack(side=tk.LEFT)
+        ttk.Combobox(toolbar, textvariable=self.formula, values=list(FORMULAS), state="readonly", width=20).pack(side=tk.LEFT, padx=(5, 15))
+        tk.Label(toolbar, text="Color palette").pack(side=tk.LEFT)
+        ttk.Combobox(toolbar, textvariable=self.palette, values=list(PALETTES), state="readonly", width=12).pack(side=tk.LEFT, padx=5)
+        for widget in toolbar.winfo_children():
+            if isinstance(widget, ttk.Combobox):
+                widget.bind("<<ComboboxSelected>>", lambda _event: self.restart())
+        self.spacing = tk.StringVar(value=str(MIN_SPACING))
+        self.spacing_box = tk.Frame(toolbar)  # shown only for the dual vertical splicer
+        tk.Label(self.spacing_box, text="Line spacing").pack(side=tk.LEFT, padx=(15, 5))
+        spin = tk.Spinbox(self.spacing_box, from_=MIN_SPACING, to=MAX_SPACING, width=4,
+                          textvariable=self.spacing, command=self.restart)
+        spin.pack(side=tk.LEFT)
+        spin.bind("<Return>", lambda _event: self.restart())
+        spin.bind("<FocusOut>", lambda _event: self.restart())
 
         row = tk.Frame(root)
         row.pack(padx=10, pady=10)
@@ -55,27 +85,22 @@ class App:
             self.show(key, self.blank)
         for n in SOURCE_KEYS:
             self.buttons[n] = tk.Button(row, text=f"Select image {n}", command=lambda n=n: self.select(n))
+        self.save_button = tk.Button(row, text="Save GIF", command=self.save)
 
-        self.controls = tk.Frame(row)  # next to the result display: formula picker, then Save
-        picker = ttk.Combobox(self.controls, textvariable=self.formula, values=list(FORMULAS), state="readonly", width=16)
-        picker.pack(side=tk.LEFT)
-        picker.bind("<<ComboboxSelected>>", lambda _event: self.restart())
-        tk.Button(self.controls, text="Save", command=self.save).pack(side=tk.LEFT, padx=(5, 0))
-
-        self.layout(input_count(self.formula.get()))
+        self.restart()  # shows the start-up hint and disables Save until inputs are chosen
         root.after(POLL_MS, self.poll)
 
     def layout(self, count):
-        """Show only the inputs the current formula uses; the result and controls follow them."""
+        """Show only the inputs the current formula uses. Select buttons sit under each input; Save sits under the result."""
         for n in SOURCE_KEYS:
             if n <= count:
-                self.screens[n].grid(row=0, column=n - 1, padx=5)
-                self.buttons[n].grid(row=1, column=n - 1, pady=5)
+                self.screens[n].grid(row=1, column=n - 1, padx=5)
+                self.buttons[n].grid(row=2, column=n - 1, pady=5)
             else:
                 self.screens[n].grid_remove()
                 self.buttons[n].grid_remove()
-        self.screens["out"].grid(row=0, column=count, padx=5)
-        self.controls.grid(row=1, column=count, pady=5)
+        self.screens["out"].grid(row=1, column=count, padx=5)
+        self.save_button.grid(row=2, column=count, padx=5, pady=5, sticky="ew")  # under the result
 
     def select(self, n):
         path = filedialog.askopenfilename(parent=self.root, filetypes=FILE_TYPES)
@@ -89,19 +114,38 @@ class App:
         self.show(n, render(self.sources[n][0]))  # show the picked image right away
         self.restart()
 
+    def line_spacing(self):
+        """The spacing from the box, clamped to a valid value. Bad text falls back to the minimum."""
+        try:
+            value = int(self.spacing.get())
+        except ValueError:
+            value = MIN_SPACING
+        value = min(max(value, MIN_SPACING), MAX_SPACING)
+        self.spacing.set(str(value))
+        return value
+
     def restart(self):
         self.generation += 1
+        if self.formula.get() in ("Dual vertical splicer", "Dual horizontal splicer"):
+            self.spacing_box.pack(side=tk.LEFT)
+        else:
+            self.spacing_box.pack_forget()
         self.layout(input_count(self.formula.get()))
         sources = chosen_sources(self.sources, self.formula.get())
         if sources is None:
+            count = input_count(self.formula.get())
+            missing = [str(n) for n in SOURCE_KEYS[:count] if self.sources[n] is None]
+            self.show("out", placeholder(f"Select image {' and '.join(missing)} to begin"))
+            self.save_button.config(state=tk.DISABLED)
             return
+        self.save_button.config(state=tk.NORMAL)
         threading.Thread(
             target=self.animate,
-            args=(self.generation, sources, self.formula.get()),
+            args=(self.generation, sources, self.formula.get(), PALETTES[self.palette.get()], self.line_spacing()),
             daemon=True,
         ).start()
 
-    def animate(self, generation, sources, formula_name):
+    def animate(self, generation, sources, formula_name, palette, line_spacing):
         """Runs on a worker thread. Builds frames and queues them; never touches Tk."""
         still = is_still(sources)
         i = 0
@@ -109,7 +153,7 @@ class App:
             frames = frames_at(sources, i)
             try:
                 pics = {n: render(f) for n, f in zip(SOURCE_KEYS, frames)}
-                pics["out"] = render(combine(formula_name, frames))
+                pics["out"] = render(combine(formula_name, frames, palette, line_spacing))
             except Exception as exc:
                 self.updates.put((generation, exc))
                 return
@@ -129,14 +173,14 @@ class App:
             return
         threading.Thread(
             target=self.write_gif,
-            args=(path, sources, self.formula.get()),
+            args=(path, sources, self.formula.get(), PALETTES[self.palette.get()], self.line_spacing()),
             daemon=True,
         ).start()
 
-    def write_gif(self, path, sources, formula_name):
+    def write_gif(self, path, sources, formula_name, palette, line_spacing):
         """Runs on a worker thread. Writes one loop of the result, the same frame count the file formulas use."""
         try:
-            frames = result_frames(sources, formula_name)
+            frames = result_frames(sources, formula_name, palette, line_spacing)
             frames[0].save(path, save_all=True, append_images=frames[1:], optimize=False, duration=DELAY_MS, loop=0)
         except Exception as exc:
             self.saves.put(("error", exc))

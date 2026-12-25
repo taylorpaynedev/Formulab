@@ -68,3 +68,48 @@ def test_gif_overlay_takes_gif_frame_first():
     expected = f2_frame(gif, image, THRESHOLD)
     got = combine("GIF overlay (f2)", [image, gif])  # slot 1 is the picture, slot 2 the GIF
     assert got.tobytes() == expected.tobytes()
+
+
+def test_palette_changes_each_formula_output():
+    from colors import CLASSIC, SMOKE
+    for name, (count, _) in FORMULAS.items():
+        frames = [solid((255 * (i % 2),) * 3) for i in range(count)]
+        default = combine(name, frames, CLASSIC)
+        mono = combine(name, frames, SMOKE)
+        assert default.tobytes() != mono.tobytes(), name
+
+
+def test_default_palette_is_used_when_none_given():
+    from colors import CLASSIC
+    frames = [solid((255, 255, 255)), solid((0, 0, 0))]
+    assert combine("Dual vertical splicer", frames).tobytes() == \
+        combine("Dual vertical splicer", frames, CLASSIC).tobytes()
+
+
+def _opaque_columns(image):
+    """Count columns in row 0 that have any visible pixel."""
+    alpha = image.getchannel("A")
+    return sum(1 for x in range(image.width) if alpha.getpixel((x, 0)) > 0)
+
+
+def test_line_spacing_controls_dual_splicer_density():
+    frames = [solid((255, 255, 255)), solid((0, 0, 0))]
+    dense = combine("Dual vertical splicer", frames, line_spacing=2)
+    sparse = combine("Dual vertical splicer", frames, line_spacing=8)
+    assert _opaque_columns(sparse) < _opaque_columns(dense)
+
+
+def test_default_line_spacing_is_two():
+    frames = [solid((255, 255, 255)), solid((0, 0, 0))]
+    assert combine("Dual vertical splicer", frames).tobytes() == \
+        combine("Dual vertical splicer", frames, line_spacing=2).tobytes()
+
+
+def test_dual_horizontal_alternates_line_sets_by_row():
+    frames = [solid((0, 0, 0), (12, 12)), solid((255, 255, 255), (12, 12))]
+    from colors import CLASSIC
+    out = combine("Dual horizontal splicer", frames, CLASSIC, 2)
+    rows = [{px for px in (out.getpixel((x, y)) for x in range(out.width)) if px[3] != 0} for y in range(out.height)]
+    assert all(len(colors) == 1 for colors in rows)   # every row is one color
+    assert rows[0] != rows[1]                          # neighbouring rows come from different sets
+    assert rows[0] == rows[2]                          # the pattern repeats every two rows
