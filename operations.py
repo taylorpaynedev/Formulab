@@ -91,3 +91,7 @@ def horizontal_lines_non_transparent(image, color, line_spacing=2, line_thicknes
 def overlay_image(base_image, overlay_image, position=(0, 0)):
     base_image.paste(overlay_image, position, overlay_image.convert('RGBA'))
     return base_image
+
+# Two line sets of this thickness fit side by side in one spacing period without touching.
+def max_line_thickness(line_spacing):
+    return max(1, line_spacing // 2)

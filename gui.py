@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageTk
 
 from loaders import gif_to_frames
 from colors import PALETTES
+from operations import max_line_thickness
 from formula_catalog import FORMULAS, SOURCE_KEYS, chosen_sources, combine, frames_at, input_count, is_still, result_frames
 
 FRAME_SIZE = (500, 500)  # same size the file-based formulas use
@@ -137,7 +138,7 @@ class App:
             value = int(self.thickness.get())
         except ValueError:
             value = 1
-        value = min(max(value, 1), max(1, self.line_spacing() // 2))
+        value = min(max(value, 1), max_line_thickness(self.line_spacing()))
         self.thickness.set(str(value))
         return value
 

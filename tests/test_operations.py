@@ -95,3 +95,12 @@ def test_overlay_image_pastes_using_alpha():
     overlay_image(base, top, position=(1, 1))
     assert base.getpixel((1, 1)) == (255, 0, 0, 255)
     assert base.getpixel((0, 0)) == (0, 0, 0, 255)
+
+
+def test_max_line_thickness_is_half_the_spacing_and_never_below_one():
+    from operations import max_line_thickness
+    assert max_line_thickness(2) == 1
+    assert max_line_thickness(3) == 1
+    assert max_line_thickness(4) == 2
+    assert max_line_thickness(9) == 4
+    assert max_line_thickness(1) == 1
