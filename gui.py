@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageTk
 
 from loaders import gif_to_frames
 from colors import PALETTES
+from operations import max_line_thickness
 from formula_catalog import FORMULAS, SOURCE_KEYS, chosen_sources, combine, frames_at, input_count, is_still, result_frames
 
 FRAME_SIZE = (500, 500)  # same size the file-based formulas use
@@ -74,6 +75,13 @@ class App:
         spin.pack(side=tk.LEFT)
         spin.bind("<Return>", lambda _event: self.restart())
         spin.bind("<FocusOut>", lambda _event: self.restart())
+        self.thickness = tk.StringVar(value="1")
+        tk.Label(self.spacing_box, text="Line thickness").pack(side=tk.LEFT, padx=(15, 5))
+        thick = tk.Spinbox(self.spacing_box, from_=1, to=MAX_SPACING, width=4,
+                           textvariable=self.thickness, command=self.restart)
+        thick.pack(side=tk.LEFT)
+        thick.bind("<Return>", lambda _event: self.restart())
+        thick.bind("<FocusOut>", lambda _event: self.restart())
 
         row = tk.Frame(root)
         row.pack(padx=10, pady=10)
@@ -124,6 +132,16 @@ class App:
         self.spacing.set(str(value))
         return value
 
+    def line_thickness(self):
+        """The thickness from the box. Capped at half the spacing so the two line sets never overlap."""
+        try:
+            value = int(self.thickness.get())
+        except ValueError:
+            value = 1
+        value = min(max(value, 1), max_line_thickness(self.line_spacing()))
+        self.thickness.set(str(value))
+        return value
+
     def restart(self):
         self.generation += 1
         if self.formula.get() in ("Dual vertical splicer", "Dual horizontal splicer"):
@@ -141,11 +159,11 @@ class App:
         self.save_button.config(state=tk.NORMAL)
         threading.Thread(
             target=self.animate,
-            args=(self.generation, sources, self.formula.get(), PALETTES[self.palette.get()], self.line_spacing()),
+            args=(self.generation, sources, self.formula.get(), PALETTES[self.palette.get()], self.line_spacing(), self.line_thickness()),
             daemon=True,
         ).start()
 
-    def animate(self, generation, sources, formula_name, palette, line_spacing):
+    def animate(self, generation, sources, formula_name, palette, line_spacing, line_thickness):
         """Runs on a worker thread. Builds frames and queues them; never touches Tk."""
         still = is_still(sources)
         i = 0
@@ -153,7 +171,7 @@ class App:
             frames = frames_at(sources, i)
             try:
                 pics = {n: render(f) for n, f in zip(SOURCE_KEYS, frames)}
-                pics["out"] = render(combine(formula_name, frames, palette, line_spacing))
+                pics["out"] = render(combine(formula_name, frames, palette, line_spacing, line_thickness))
             except Exception as exc:
                 self.updates.put((generation, exc))
                 return
@@ -173,14 +191,14 @@ class App:
             return
         threading.Thread(
             target=self.write_gif,
-            args=(path, sources, self.formula.get(), PALETTES[self.palette.get()], self.line_spacing()),
+            args=(path, sources, self.formula.get(), PALETTES[self.palette.get()], self.line_spacing(), self.line_thickness()),
             daemon=True,
         ).start()
 
-    def write_gif(self, path, sources, formula_name, palette, line_spacing):
+    def write_gif(self, path, sources, formula_name, palette, line_spacing, line_thickness):
         """Runs on a worker thread. Writes one loop of the result, the same frame count the file formulas use."""
         try:
-            frames = result_frames(sources, formula_name, palette, line_spacing)
+            frames = result_frames(sources, formula_name, palette, line_spacing, line_thickness)
             frames[0].save(path, save_all=True, append_images=frames[1:], optimize=False, duration=DELAY_MS, loop=0)
         except Exception as exc:
             self.saves.put(("error", exc))

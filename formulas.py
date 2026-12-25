@@ -2,7 +2,7 @@ from matplotlib import image
 from PIL import Image
 from geometry import rotate_image, flip_horizontal, flip_vertical
 from loaders import gif_to_frames
-from operations import formatImageToRGBA, horizontal_lines_non_transparent, lines_horizontal, lines_vertical, dots, toBinaryImage, overlay_image, replaceBlackWithTransparency, replaceWhiteWithTransparency, vertical_lines_non_transparent
+from operations import formatImageToRGBA, horizontal_lines_non_transparent, lines_horizontal, lines_vertical, dots, toBinaryImage, overlay_image, replaceBlackWithTransparency, replaceWhiteWithTransparency, vertical_lines_non_transparent, max_line_thickness
 from colors import CLASSIC, white, red, blue, green
 
 def f1(image_path, angle):
@@ -50,7 +50,9 @@ def f2(image_path, gif_path,output_path, threshold):
     print(f"Processed {len(newFrames)} frames and saved to output.gif")
     newFrames[0].save(output_path, save_all=True, append_images=newFrames[1:], optimize=False, duration=100, loop=0)
 
-def dual_vertical_frame(frame1, frame2, threshold, palette=CLASSIC, line_spacing=2):
+def dual_vertical_frame(frame1, frame2, threshold, palette=CLASSIC, line_spacing=2, line_thickness=1):
+    # Image 2 takes columns [0, t) of each period and image 1 takes [t, 2t), so they never touch.
+    line_thickness = min(line_thickness, max_line_thickness(line_spacing))
     binary_image1 = toBinaryImage(frame1, threshold)
     binary_image2 = toBinaryImage(frame2, threshold)
 
@@ -63,10 +65,10 @@ def dual_vertical_frame(frame1, frame2, threshold, palette=CLASSIC, line_spacing
     image_1_white = replaceBlackWithTransparency(RGBA_image_1)
     image_2_white = replaceBlackWithTransparency(RGBA_image_2)
 
-    verticalImageRed = vertical_lines_non_transparent(image_2_white, palette.red, line_spacing=line_spacing, line_thickness=1)
-    verticalImageBlue = vertical_lines_non_transparent(image_1_black, palette.blue, line_spacing=line_spacing, line_thickness=1, position=(1, 1))
-    verticalImageOrange = vertical_lines_non_transparent(image_1_white, palette.orange, line_spacing=line_spacing, line_thickness=1, position=(1, 1))
-    verticalImageGreen = vertical_lines_non_transparent(image_2_black, palette.green, line_spacing=line_spacing, line_thickness=1)
+    verticalImageRed = vertical_lines_non_transparent(image_2_white, palette.red, line_spacing=line_spacing, line_thickness=line_thickness)
+    verticalImageBlue = vertical_lines_non_transparent(image_1_black, palette.blue, line_spacing=line_spacing, line_thickness=line_thickness, position=(line_thickness, 0))
+    verticalImageOrange = vertical_lines_non_transparent(image_1_white, palette.orange, line_spacing=line_spacing, line_thickness=line_thickness, position=(line_thickness, 0))
+    verticalImageGreen = vertical_lines_non_transparent(image_2_black, palette.green, line_spacing=line_spacing, line_thickness=line_thickness)
 
     overlayed_image_white = overlay_image(verticalImageOrange, verticalImageBlue, position=(0, 0))
     overlayed_image_black = overlay_image(verticalImageGreen, verticalImageRed, position=(0, 0))
@@ -74,8 +76,9 @@ def dual_vertical_frame(frame1, frame2, threshold, palette=CLASSIC, line_spacing
     overlayed_image = overlay_image(overlayed_image_white, overlayed_image_black, position=(0, 0))
     return overlayed_image
 
-def dual_horizontal_frame(frame1, frame2, threshold, palette=CLASSIC, line_spacing=2):
+def dual_horizontal_frame(frame1, frame2, threshold, palette=CLASSIC, line_spacing=2, line_thickness=1):
     """Same two-image interleave as dual_vertical_frame, but the line sets alternate by row."""
+    line_thickness = min(line_thickness, max_line_thickness(line_spacing))  # same no-overlap cap as vertical
     binary_image1 = toBinaryImage(frame1, threshold)
     binary_image2 = toBinaryImage(frame2, threshold)
 
@@ -88,10 +91,10 @@ def dual_horizontal_frame(frame1, frame2, threshold, palette=CLASSIC, line_spaci
     image_1_white = replaceBlackWithTransparency(RGBA_image_1)
     image_2_white = replaceBlackWithTransparency(RGBA_image_2)
 
-    horizontalImageRed = horizontal_lines_non_transparent(image_2_white, palette.red, line_spacing=line_spacing, line_thickness=1)
-    horizontalImageBlue = horizontal_lines_non_transparent(image_1_black, palette.blue, line_spacing=line_spacing, line_thickness=1, position=(1, 1))
-    horizontalImageOrange = horizontal_lines_non_transparent(image_1_white, palette.orange, line_spacing=line_spacing, line_thickness=1, position=(1, 1))
-    horizontalImageGreen = horizontal_lines_non_transparent(image_2_black, palette.green, line_spacing=line_spacing, line_thickness=1)
+    horizontalImageRed = horizontal_lines_non_transparent(image_2_white, palette.red, line_spacing=line_spacing, line_thickness=line_thickness)
+    horizontalImageBlue = horizontal_lines_non_transparent(image_1_black, palette.blue, line_spacing=line_spacing, line_thickness=line_thickness, position=(0, line_thickness))
+    horizontalImageOrange = horizontal_lines_non_transparent(image_1_white, palette.orange, line_spacing=line_spacing, line_thickness=line_thickness, position=(0, line_thickness))
+    horizontalImageGreen = horizontal_lines_non_transparent(image_2_black, palette.green, line_spacing=line_spacing, line_thickness=line_thickness)
 
     overlayed_image_white = overlay_image(horizontalImageOrange, horizontalImageBlue, position=(0, 0))
     overlayed_image_black = overlay_image(horizontalImageGreen, horizontalImageRed, position=(0, 0))

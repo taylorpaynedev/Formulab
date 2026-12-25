@@ -113,3 +113,10 @@ def test_dual_horizontal_alternates_line_sets_by_row():
     assert all(len(colors) == 1 for colors in rows)   # every row is one color
     assert rows[0] != rows[1]                          # neighbouring rows come from different sets
     assert rows[0] == rows[2]                          # the pattern repeats every two rows
+
+
+def test_line_thickness_widens_dual_splicer_stripes():
+    frames = [solid((255, 255, 255)), solid((0, 0, 0))]
+    thin = combine("Dual vertical splicer", frames, line_spacing=8, line_thickness=1)
+    thick = combine("Dual vertical splicer", frames, line_spacing=8, line_thickness=3)
+    assert _opaque_columns(thick) > _opaque_columns(thin)
