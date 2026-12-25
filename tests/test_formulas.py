@@ -24,3 +24,12 @@ def test_four_way_frame_returns_rgba_image_same_size_as_input():
     out = four_way_frame(*frames, threshold=128)
     assert out.mode == "RGBA"
     assert out.size == (20, 20)
+
+
+def test_dual_horizontal_frame_returns_rgba_image_same_size_as_input():
+    from formulas import dual_horizontal_frame
+    frame1 = Image.new("RGB", (20, 20), (255, 255, 255))
+    frame2 = Image.new("RGB", (20, 20), (0, 0, 0))
+    out = dual_horizontal_frame(frame1, frame2, threshold=128)
+    assert out.mode == "RGBA"
+    assert out.size == (20, 20)
